@@ -246,7 +246,7 @@
                     <span class="ar-action-timer" aria-label="Lunch time elapsed">{{ lunchTime }}</span>
                   </span>
                 </div>
-                <div class="ar-action-label">BACK TO LUNCH</div>
+                <div class="ar-action-label">BACK FROM LUNCH</div>
               </div>
 
               <!-- Be right back: pausa corta (misma mecánica que el lunch, con tolerancia por evento) -->
@@ -333,7 +333,7 @@
                   </v-progress-circular>
                   <ArActionIcon v-else name="bio-go" :size="64" />
                 </div>
-                <div class="ar-action-label">BIO BREAK</div>
+                <div class="ar-action-label">GO TO BIO BREAK</div>
               </div>
 
               <div
@@ -363,7 +363,7 @@
                     <span class="ar-action-timer" aria-label="Bio break time elapsed">{{ bioTime }}</span>
                   </span>
                 </div>
-                <div class="ar-action-label">I'M BACK</div>
+                <div class="ar-action-label">BACK FROM BIO BREAK</div>
               </div>
 
               <!-- Activity (multitask): solo registro del AR. Con una pausa abierta solo se ve su regreso. -->
@@ -429,7 +429,7 @@
           <div v-else-if="linked && localCheck?.checked && !localCheck.ok" class="text-caption text-error" aria-live="polite">
             {{ localCheck.message }}
           </div>
-          <div v-else-if="lunchOpen" class="text-caption text-warning">On lunch · come back to lunch to clock out</div>
+          <div v-else-if="lunchOpen" class="text-caption text-warning">On lunch · come back from lunch to clock out</div>
           <div
             v-else-if="brbOpen"
             class="text-caption"
@@ -460,7 +460,7 @@
           <div v-else-if="cooling" class="ar-sr-only" aria-live="polite">
             Your desktop app is finishing the last clock — wait {{ cooldownLeft }}s
           </div>
-          <div v-else class="text-caption text-medium-emphasis">Worked time today (lunch, BRB and bio breaks excluded)</div>
+          <div v-else class="text-caption text-medium-emphasis">Worked time today (lunch excluded; BRB and bio breaks count)</div>
         </div>
       </div>
     </v-card>
@@ -868,7 +868,7 @@ const activityRows = computed(() =>
   ),
 )
 
-/** Tiempo trabajado en el Activity: tramos clock in→out menos lunch, BRB y bio break (el abierto cuenta hasta ahora). */
+/** Tiempo trabajado en el Activity: tramos clock in→out menos el lunch (BRB y bio break son jornada y NO se descuentan). */
 const sessionTime = computed(() => {
   const now = hhmmssToSeconds(nowTime.value)
   const evs = [...activityEvents.value].sort(
@@ -886,7 +886,7 @@ const sessionTime = computed(() => {
   }
   if (openAt !== null) total += Math.max(0, now - openAt)
   for (const e of evs) {
-    if (e.type_of_activity !== 'LUNCH' && e.type_of_activity !== 'BRB' && e.type_of_activity !== 'BIO BREAK') continue
+    if (e.type_of_activity !== 'LUNCH') continue
     const start = hhmmssToSeconds(e.start_time)
     const end = isBreakOpen(e) ? now : hhmmssToSeconds(e.end_time)
     total -= Math.max(0, end - start)
@@ -990,10 +990,10 @@ const nioTitle = (r: ClockRecord) =>
     CLOCK_IN: 'Clock In',
     CLOCK_OUT: 'Clock Out',
     GO_TO_LUNCH: 'Go to lunch',
-    BACK_FROM_LUNCH: 'Back to lunch',
+    BACK_FROM_LUNCH: 'Back from lunch',
     GO_BRB: 'Be right back',
     BACK_FROM_BRB: 'Back from BRB',
-    GO_BIO: 'Bio break',
+    GO_BIO: 'Go to bio break',
     BACK_FROM_BIO: 'Back from bio break',
   })[nioKind(r)] ?? nioKind(r)
 const isLunchOpen = (e: ActivityEvent) => e.type_of_activity === 'LUNCH' && e.end_time.startsWith('00:00:00')
@@ -1055,7 +1055,7 @@ function activityDetail(e: ActivityEvent): string {
     return e.reason ? `Reason: ${reasonLabel(e.reason)}` : 'Activity Report'
   }
   if (e.type_of_activity === 'ACTIVITY') {
-    // Duración neta: ya descuenta los bio breaks y BRB que se solapan con la actividad.
+    // Duración completa: los bio breaks y BRB que se solapan con la actividad NO se descuentan.
     return isOpenEvent(e)
       ? `In ${localT(e, e.start_time)} · ${secondsToHHMMSS(activityNetSeconds(e, activityEvents.value, hhmmssToSeconds(nowTime.value)))} worked`
       : `${localT(e, e.start_time)} → ${localT(e, e.end_time)} · ${short(e.total_time)} worked`
@@ -1446,10 +1446,10 @@ async function doBreak(kind: BreakKind, action: 'IN' | 'OUT') {
     }
     notify(
       kind === 'LUNCH'
-        ? action === 'IN' ? 'Go to lunch registered.' : 'Back to lunch registered.'
+        ? action === 'IN' ? 'Go to lunch registered.' : 'Back from lunch registered.'
         : kind === 'BRB'
           ? action === 'IN' ? 'Be right back registered.' : 'Back from BRB registered.'
-          : action === 'IN' ? 'Bio break registered.' : 'Back from bio break registered.',
+          : action === 'IN' ? 'Go to bio break registered.' : 'Back from bio break registered.',
     )
     await Promise.all([loadActivity(), loadRecords()])
   } catch (e) {

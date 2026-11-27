@@ -423,6 +423,28 @@ const NovaInOutServices = {
     return response.data;
   },
 
+  /**
+   * Admin: cierra el turno abierto de HOY con la hora elegida (America/Chicago, HH:mm).
+   * La nota es obligatoria. El CLOCK_OUT y el regreso de la pausa abierta quedan a esa hora.
+   */
+  async forceClockOutAt(params: {
+    employeeNumber: string;
+    reason: ForceClockOutReason;
+    note: string;
+    clockOutAt: string;
+  }): Promise<AdminClockOutView> {
+    const response = await http.post<AdminClockOutView>(
+      `${API_NOVA_IN_OUT_URL}/nova-in-out/admin/force-clock-out/at`,
+      {
+        employee_number: params.employeeNumber,
+        reason: params.reason,
+        note: params.note,
+        clock_out_at: params.clockOutAt,
+      },
+    );
+    return response.data;
+  },
+
   async getAdminClockOutHistory(
     employeeNumber: string,
   ): Promise<AdminClockOutView[]> {
@@ -473,7 +495,7 @@ const NovaInOutServices = {
     );
     return {
       open: response.data?.employee_numbers ?? [],
-      // Subconjunto de `open` con el lunch abierto (Go to lunch sin Back to lunch).
+      // Subconjunto de `open` con el lunch abierto (Go to lunch sin Back from lunch).
       lunch: response.data?.lunch_employee_numbers ?? [],
       // Subconjunto de `open` con el BRB abierto (Be right back sin I'm back).
       brb: response.data?.brb_employee_numbers ?? [],

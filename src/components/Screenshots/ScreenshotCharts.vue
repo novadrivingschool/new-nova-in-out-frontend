@@ -34,7 +34,7 @@
           <span class="dot" :style="{ background: item.color }" /> {{ item.label }}
         </li>
         <li v-if="stats.lunches.length">
-          <span class="dot" :style="{ background: lunchColor }" /> Lunch · Go to lunch → Back to lunch (no cuenta en el performance)
+          <span class="dot" :style="{ background: lunchColor }" /> Lunch · Go to lunch → Back from lunch (no cuenta en el performance)
         </li>
         <li v-if="stats.brbs?.length">
           <span class="dot" :style="{ background: brbColor }" /> BRB · Be right back → I'm back (hasta la tolerancia no cuenta en el performance)
@@ -43,7 +43,7 @@
           <span class="dot" :style="{ background: brbOverColor }" /> BRB sobre la tolerancia (el exceso cuenta como inactivo)
         </li>
         <li v-if="stats.bios?.length">
-          <span class="dot" :style="{ background: bioColor }" /> Bio break · Bio break → I'm back (hasta la tolerancia no cuenta en el performance)
+          <span class="dot" :style="{ background: bioColor }" /> Bio break · Go to bio break → Back from bio break (hasta la tolerancia no cuenta en el performance)
         </li>
         <li v-if="hasBioOver">
           <span class="dot" :style="{ background: brbOverColor }" /> Bio break sobre la tolerancia (el exceso cuenta como inactivo)
@@ -542,7 +542,7 @@ const timelineSlots = computed<TimelineSlot[]>(() => {
     const overNote = pause.overSeconds > 0 ? ` · ${overDur(pause.overSeconds)} over tolerance (counts as inactive)` : ''
     const text =
       pause.kind === 'lunch'
-        ? `Go to lunch ${pause.start} → ${pause.end ? `Back to lunch ${pause.end}` : 'in progress'} · ${dur}${adminNote}`
+        ? `Go to lunch ${pause.start} → ${pause.end ? `Back from lunch ${pause.end}` : 'in progress'} · ${dur}${adminNote}`
         : pause.kind === 'brb'
           ? `Be right back ${pause.start} → ${pause.end ? `I'm back ${pause.end}` : 'in progress'} · ${dur}${adminNote}${overNote}`
           : `Bio break ${pause.start} → ${pause.end ? `I'm back ${pause.end}` : 'in progress'} · ${dur}${adminNote}${overNote}`
@@ -731,9 +731,9 @@ const timelineOptions = computed(() =>
         if (slot.kind === 'pause') {
           const pause = pausePeriods.value[slot.pauseIdx]
           const names = {
-            lunch: { go: 'Go to lunch', back: 'Back to lunch', mid: 'Lunch' },
+            lunch: { go: 'Go to lunch', back: 'Back from lunch', mid: 'Lunch' },
             brb: { go: 'Be right back', back: "I'm back", mid: 'BRB' },
-            bio: { go: 'Bio break', back: "I'm back", mid: 'Bio break' },
+            bio: { go: 'Go to bio break', back: 'Back from bio break', mid: 'Bio break' },
           }[slot.pauseKind]
           const [label, value] =
             slot.part === 'start'

@@ -3,7 +3,7 @@
  * constante. Hasta la tolerancia no impacta el performance; los segundos que la exceden cuentan como tiempo
  * inactivo. El valor vigente lo informa el backend (`bioToleranceSec` / `bioToleranceSeconds`); este es el respaldo.
  */
-export const BIO_TOLERANCE_FALLBACK_SEC = 600
+export const BIO_TOLERANCE_FALLBACK_SEC = 900
 
 /** Tolerancia vigente (s): la del backend si es válida, si no el respaldo. */
 export function bioToleranceOf(fromBackend?: number | null): number {

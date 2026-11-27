@@ -140,6 +140,23 @@ export interface UpdateUserDto {
   password?: string;
 }
 
+/** Resultado de una fila en `POST/PATCH /users/bulk`. */
+export interface BulkRowResult {
+  row: number;
+  key: string;
+  ok: boolean;
+  id?: string;
+  employee_number?: string;
+  error?: string;
+}
+
+export interface BulkUsersResult {
+  total: number;
+  succeeded: number;
+  failed: number;
+  results: BulkRowResult[];
+}
+
 /** Campos por los que el backend admite ordenar la lista de usuarios. */
 export type UserSortField =
   | "createdAt"

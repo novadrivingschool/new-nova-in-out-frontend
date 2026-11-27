@@ -35,8 +35,8 @@ export function notesRule(v: string): true | string {
 
 /**
  * Segundos de la ventana [startSec, endSec] que se solapan con filas BIO BREAK / BRB del día (abiertas o
- * cerradas; la abierta cuenta hasta `nowSec`). Una actividad no cuenta ese tramo: su cronómetro se pausa
- * durante el break y retoma donde iba (mismo criterio que Vout).
+ * cerradas; la abierta cuenta hasta `nowSec`). Informativo: ya NO se usa para descontar tiempo de la actividad
+ * (bio break y BRB no la pausan).
  */
 export function pausedSecondsDuring(
   events: ActivityEvent[],
@@ -56,9 +56,11 @@ export function pausedSecondsDuring(
   return total
 }
 
-/** Segundos netos de una actividad: cerrada = su `total_time` guardado; abierta = hasta ahora menos los breaks. */
-export function activityNetSeconds(e: ActivityEvent, events: ActivityEvent[], nowSec: number): number {
+/**
+ * Segundos de una actividad: cerrada = su `total_time` guardado; abierta = hasta ahora. Bio break y BRB son parte
+ * de la jornada y YA NO pausan la actividad (no se descuentan). `events` se conserva en la firma por compatibilidad.
+ */
+export function activityNetSeconds(e: ActivityEvent, _events: ActivityEvent[], nowSec: number): number {
   if (!isOpenEvent(e)) return hhmmssToSeconds(e.total_time)
-  const start = hhmmssToSeconds(e.start_time)
-  return Math.max(0, nowSec - start - pausedSecondsDuring(events, start, nowSec, nowSec))
+  return Math.max(0, nowSec - hhmmssToSeconds(e.start_time))
 }

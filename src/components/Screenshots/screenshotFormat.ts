@@ -147,7 +147,7 @@ export function shouldShowProgress(image: ScreenshotImage | null): boolean {
   const isClockEvent =
     image.type_of_clock?.toLowerCase() === 'clock_in' ||
     image.type_of_clock?.toLowerCase() === 'clock_out' ||
-    // Back to lunch / I'm back no miden tiempo; Go to lunch / Be right back / Bio break sí (último tramo antes de la pausa).
+    // Back from lunch / I'm back no miden tiempo; Go to lunch / Be right back / Bio break sí (último tramo antes de la pausa).
     image.type_of_clock?.toLowerCase() === 'back_from_lunch' ||
     image.type_of_clock?.toLowerCase() === 'back_from_brb' ||
     image.type_of_clock?.toLowerCase() === 'back_from_bio'

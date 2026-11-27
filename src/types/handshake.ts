@@ -12,6 +12,9 @@ export interface HandshakeActivity {
   [key: string]: unknown
 }
 
+/** Animación que el NIO muestra en el ping. */
+export type PingEffect = 'stars' | 'cows'
+
 /** Respuesta de POST /handshakes/ping (prueba de conexión, sin captura). */
 export interface PingResult {
   ok: boolean
@@ -19,6 +22,7 @@ export interface PingResult {
   targetUserId: string
   deviceId: string
   rttMs: number
+  effect?: PingEffect
 }
 
 /** Vista de un handshake tal como la devuelve el backend. */

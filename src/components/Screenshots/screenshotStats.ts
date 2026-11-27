@@ -29,7 +29,7 @@ export interface ClockSession {
   adminReason: string | null
 }
 
-/** Un lunch (Go to lunch → Back to lunch). No entra al cálculo del performance. */
+/** Un lunch (Go to lunch → Back from lunch). No entra al cálculo del performance. */
 export interface LunchPeriod {
   /** YYYY-MM-DD del inicio. */
   date: string

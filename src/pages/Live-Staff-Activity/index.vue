@@ -178,21 +178,28 @@
               />
             </template>
           </v-tooltip>
-          <v-tooltip :text="item.onLunch ? `${item.fullName} is on lunch` : item.onBrb ? `${item.fullName} is on BRB` : item.onBio ? `${item.fullName} is on a bio break` : `Test connection with ${item.fullName} (animation only, no screenshot)`" location="top">
-            <template #activator="{ props: tip }">
-              <v-btn
-                v-bind="tip"
-                icon="mdi-access-point"
-                size="small"
-                variant="text"
-                color="primary"
-                :aria-label="`Ping ${item.fullName}`"
-                :disabled="!item.online || !item.userId || item.onLunch || item.onBrb || item.onBio"
-                :loading="loading.pingId === item.rowKey"
-                @click="pingUser(item)"
-              />
+          <v-menu location="bottom end">
+            <template #activator="{ props: menu }">
+              <v-tooltip :text="item.onLunch ? `${item.fullName} is on lunch` : item.onBrb ? `${item.fullName} is on BRB` : item.onBio ? `${item.fullName} is on a bio break` : `Test connection with ${item.fullName} (pick stars or cows, no screenshot)`" location="top">
+                <template #activator="{ props: tip }">
+                  <v-btn
+                    v-bind="mergeProps(menu, tip)"
+                    icon="mdi-access-point"
+                    size="small"
+                    variant="text"
+                    color="primary"
+                    :aria-label="`Ping ${item.fullName}`"
+                    :disabled="!item.online || !item.userId || item.onLunch || item.onBrb || item.onBio"
+                    :loading="loading.pingId === item.rowKey"
+                  />
+                </template>
+              </v-tooltip>
             </template>
-          </v-tooltip>
+            <v-list density="compact">
+              <v-list-item prepend-icon="mdi-star" title="Stars" @click="pingUser(item, 'stars')" />
+              <v-list-item prepend-icon="mdi-cow" title="Cows" @click="pingUser(item, 'cows')" />
+            </v-list>
+          </v-menu>
           <v-tooltip :text="item.onLunch ? `${item.fullName} is on lunch` : item.onBrb ? `${item.fullName} is on BRB` : item.onBio ? `${item.fullName} is on a bio break` : `Request screenshot + activity from ${item.fullName}`" location="top">
             <template #activator="{ props: tip }">
               <v-btn
@@ -231,11 +238,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { computed, mergeProps, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { http, ensureFreshAccessToken } from '@/lib/http'
 import { useResponsive } from '@/composables/useResponsive'
 import { useAdminSocket } from '@/composables/useAdminSocket'
-import type { HandshakeView, PingResult } from '@/types/handshake'
+import type { HandshakeView, PingEffect, PingResult } from '@/types/handshake'
 import HandshakeDialog from '@/components/LiveActivity/HandshakeDialog.vue'
 import HandshakeHistory from '@/components/LiveActivity/HandshakeHistory.vue'
 import AdminClockOutHistory from '@/components/LiveActivity/AdminClockOutHistory.vue'
@@ -702,13 +709,13 @@ async function startHandshake(item: { rowKey: string; userId: string }): Promise
   }
 }
 
-/** Prueba de conexión: el NIO del usuario muestra una animación y confirma; no toma captura. */
-async function pingUser(item: { rowKey: string; userId: string; fullName?: string }): Promise<void> {
+/** Prueba de conexión: el NIO del usuario muestra la animación elegida (estrellas o vacas) y confirma; no toma captura. */
+async function pingUser(item: { rowKey: string; userId: string; fullName?: string }, effect: PingEffect = 'stars'): Promise<void> {
   if (!item.userId || loading.pingId) return
   loading.pingId = item.rowKey
   try {
     const res = await withAuthRetry(
-      () => http.post<PingResult>('/handshakes/ping', { targetUserId: item.userId }),
+      () => http.post<PingResult>('/handshakes/ping', { targetUserId: item.userId, effect }),
       'POST /handshakes/ping',
     )
     notify(`${item.fullName ?? 'User'}: connection OK · ${res.data.rttMs} ms`)

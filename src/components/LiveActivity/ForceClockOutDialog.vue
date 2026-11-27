@@ -7,9 +7,27 @@
     <template #dialog-body>
       <div class="fco">
       <p class="fco__intro">
-        Clock out <strong>{{ employeeName }}</strong> now. It will be recorded as a clock out made by
+        Clock out <strong>{{ employeeName }}</strong> {{ timeMode === 'custom' ? 'at the time you choose' : 'now' }}. It will be recorded as a clock out made by
         an administrator, and anything their app has pending will not be uploaded.
       </p>
+
+      <v-radio-group v-model="timeMode" inline hide-details :disabled="busy">
+        <v-radio label="Now" value="now" />
+        <v-radio label="Choose time" value="custom" />
+      </v-radio-group>
+
+      <v-text-field
+        v-if="timeMode === 'custom'"
+        v-model="clockOutAt"
+        type="time"
+        label="Clock out time (Chicago time, today)"
+        variant="outlined"
+        density="comfortable"
+        :error-messages="timeError"
+        :disabled="busy"
+        hint="Open pauses (lunch, BRB, bio) will also be closed at this time."
+        persistent-hint
+      />
 
       <v-select
         v-model="reason"
@@ -26,7 +44,7 @@
 
       <v-textarea
         v-model="note"
-        label="Note (optional)"
+        :label="timeMode === 'custom' ? 'Note (required)' : 'Note (optional)'"
         variant="outlined"
         density="comfortable"
         rows="2"
@@ -76,6 +94,9 @@ const reasonItems = (Object.keys(FORCE_CLOCK_OUT_REASON_LABEL) as ForceClockOutR
 
 const reason = ref<ForceClockOutReason | null>(null)
 const note = ref('')
+const timeMode = ref<'now' | 'custom'>('now')
+const clockOutAt = ref('')
+const timeError = ref('')
 const busy = ref(false)
 const error = ref('')
 const reasonError = ref('')
@@ -86,6 +107,9 @@ watch(
     if (open) {
       reason.value = null
       note.value = ''
+      timeMode.value = 'now'
+      clockOutAt.value = ''
+      timeError.value = ''
       error.value = ''
       reasonError.value = ''
     }
@@ -99,17 +123,34 @@ function close(): void {
 async function submit(): Promise<void> {
   reasonError.value = ''
   error.value = ''
+  timeError.value = ''
   if (!reason.value) {
     reasonError.value = 'Select a reason'
     return
   }
+  const custom = timeMode.value === 'custom'
+  if (custom && !/^([01]\d|2[0-3]):[0-5]\d$/.test(clockOutAt.value)) {
+    timeError.value = 'Select a valid time'
+    return
+  }
+  if (custom && !note.value.trim()) {
+    error.value = 'A note is required when you choose the clock out time.'
+    return
+  }
   busy.value = true
   try {
-    const result = await NovaInOutServices.forceClockOut({
-      employeeNumber: props.employeeNumber,
-      reason: reason.value,
-      note: note.value.trim(),
-    })
+    const result = custom
+      ? await NovaInOutServices.forceClockOutAt({
+          employeeNumber: props.employeeNumber,
+          reason: reason.value,
+          note: note.value.trim(),
+          clockOutAt: clockOutAt.value,
+        })
+      : await NovaInOutServices.forceClockOut({
+          employeeNumber: props.employeeNumber,
+          reason: reason.value,
+          note: note.value.trim(),
+        })
     emit('done', result)
     emit('update:modelValue', false)
   } catch (e: any) {
@@ -117,7 +158,9 @@ async function submit(): Promise<void> {
     error.value =
       status === 409
         ? 'This employee no longer has an open clock in.'
-        : (e?.response?.data?.message ?? 'Could not clock out. Try again.')
+        : (Array.isArray(e?.response?.data?.message)
+            ? e.response.data.message.join(' ')
+            : (e?.response?.data?.message ?? 'Could not clock out. Try again.'))
   } finally {
     busy.value = false
   }

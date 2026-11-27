@@ -1,5 +1,5 @@
 /**
- * LUNCH_IN = Go to lunch · LUNCH_OUT = Back to lunch · BRB_IN = Be right back · BRB_OUT = I'm back ·
+ * LUNCH_IN = Go to lunch · LUNCH_OUT = Back from lunch · BRB_IN = Be right back · BRB_OUT = I'm back ·
  * BIO_IN = Bio break · BIO_OUT = I'm back (solo modo NIO + AR; los ejecuta la app NIO).
  */
 export type RemoteClockAction =

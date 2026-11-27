@@ -47,7 +47,7 @@
           label="Total worked"
           :value="formatDuration(stats.totalSeconds)"
           :hint="`${stats.sessions.length} ${stats.sessions.length === 1 ? 'sesión' : 'sesiones'}`"
-          info="Tiempo entre cada clock in y su clock out, ya sin el lunch, el BRB ni el bio break. Una sesión sin clock out cuenta hasta el último registro del rango."
+          info="Tiempo entre cada clock in y su clock out, ya sin el lunch (el BRB y el bio break cuentan como jornada). Una sesión sin clock out cuenta hasta el último registro del rango."
         />
         <StatCard
           label="Lunch"
@@ -57,21 +57,21 @@
               ? `${stats.lunches.length} ${stats.lunches.length === 1 ? 'lunch' : 'lunches'}`
               : 'Sin lunch en este rango'
           "
-          info="Tiempo entre Go to lunch y Back to lunch. Se descuenta de las horas trabajadas y no entra al cálculo del performance."
+          info="Tiempo entre Go to lunch y Back from lunch. Se descuenta de las horas trabajadas y no entra al cálculo del performance."
         />
         <StatCard
           label="BRB"
           :value="formatDuration(stats.brbSeconds ?? 0)"
           :tone="(stats.brbOverSeconds ?? 0) > 0 ? 'error' : undefined"
           :hint="brbHint"
-          info="Tiempo entre Be right back e I'm back. Se descuenta de las horas trabajadas. Cada BRB tiene una tolerancia (por evento, no acumulada): hasta ahí no impacta el performance; lo que la excede cuenta como tiempo inactivo."
+          info="Tiempo entre Be right back e I'm back. Cuenta como horas trabajadas (solo se pausan las capturas). Cada BRB tiene una tolerancia (por evento, no acumulada): hasta ahí no impacta el performance; lo que la excede cuenta como tiempo inactivo."
         />
         <StatCard
           label="Bio break"
           :value="formatDuration(stats.bioSeconds ?? 0)"
           :tone="(stats.bioOverSeconds ?? 0) > 0 ? 'error' : undefined"
           :hint="bioHint"
-          info="Tiempo entre Bio break e I'm back. Se descuenta de las horas trabajadas. Cada bio break tiene su propia tolerancia (por evento, no acumulada): hasta ahí no impacta el performance; lo que la excede cuenta como tiempo inactivo."
+          info="Tiempo entre Go to bio break y Back from bio break. Cuenta como horas trabajadas (solo se pausan las capturas). Cada bio break tiene su propia tolerancia (por evento, no acumulada): hasta ahí no impacta el performance; lo que la excede cuenta como tiempo inactivo."
         />
         <StatCard
           label="Active time"

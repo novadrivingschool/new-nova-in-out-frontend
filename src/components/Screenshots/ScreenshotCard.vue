@@ -100,7 +100,7 @@
         class="shot__reason"
         title="El admin hizo un force clock out con el empleado en lunch: el regreso se registró por eso"
       >
-        Back to lunch by admin · force clock out
+        Back from lunch by admin · force clock out
       </div>
       <div
         v-else-if="forcedBrbBack"
@@ -222,7 +222,7 @@ const adminTitle = computed(() => {
 const badge = computed(() => {
   if (isAdminClockOut.value) return { label: 'CLOCK OUT · ADMIN', color: 'warning' }
   const clockType = props.image.type_of_clock?.trim()
-  // Back to lunch forzado: el admin hizo force clock out con el empleado en lunch.
+  // Back from lunch forzado: el admin hizo force clock out con el empleado en lunch.
   if (clockType?.toUpperCase() === 'BACK_FROM_LUNCH' && props.image.source === 'ADMIN_FORCE') {
     return { label: 'BACK FROM LUNCH · ADMIN', color: 'warning' }
   }

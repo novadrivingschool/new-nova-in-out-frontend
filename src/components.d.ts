@@ -49,6 +49,7 @@ declare module 'vue' {
     TotalHoursDashboard: typeof import('./components/AdminDashboard/TotalHoursDashboard.vue')['default']
     TrendChart: typeof import('./components/AdminDashboard/charts/TrendChart.vue')['default']
     UserInformation: typeof import('./components/Users/UserInformation.vue')['default']
+    UsersBulkDialog: typeof import('./components/Users/UsersBulkDialog.vue')['default']
     UserScheduleDeleteDialog: typeof import('./components/Users/UserScheduleDeleteDialog.vue')['default']
     UserScheduleEventRow: typeof import('./components/Users/UserScheduleEventRow.vue')['default']
     UserScheduleEvents: typeof import('./components/Users/UserScheduleEvents.vue')['default']

@@ -50,7 +50,7 @@
       <path v-else class="ai-check" pathLength="1" d="M8.6 16.6l2.3 2.3 4.5-4.9" />
     </template>
 
-    <!-- Cloche (comida): Go to lunch (pausa) / Back to lunch (check) -->
+    <!-- Cloche (comida): Go to lunch (pausa) / Back from lunch (check) -->
     <template v-else>
       <path d="M3 20h18" />
       <g class="ai-lid">

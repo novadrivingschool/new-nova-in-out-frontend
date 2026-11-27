@@ -397,6 +397,19 @@
                   @click:append-inner="showConfirmPassword = !showConfirmPassword"
                 />
               </v-col>
+
+              <v-col cols="12">
+                <v-btn
+                  variant="tonal"
+                  color="warning"
+                  prepend-icon="mdi-lock-reset"
+                  :size="btnSize"
+                  :disabled="loading || resetting"
+                  @click="resetDialog = true"
+                >
+                  Reset to default password
+                </v-btn>
+              </v-col>
             </template>
           </v-row>
         </div>
@@ -420,6 +433,22 @@
         </div>
       </v-expand-transition>
     </v-form>
+
+    <v-dialog v-model="resetDialog" max-width="440" :persistent="resetting">
+      <v-card title="Reset password">
+        <v-card-text>
+          The password of <strong>{{ user.email }}</strong> will be reset to the default one.
+          Their current password will stop working.
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn variant="text" :disabled="resetting" @click="resetDialog = false">Cancel</v-btn>
+          <v-btn color="warning" variant="flat" :loading="resetting" @click="confirmResetPassword">
+            Reset
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
 
     <v-snackbar v-model="snackbar.show" :color="snackbar.color">
       {{ snackbar.text }}
@@ -623,6 +652,24 @@ function cancelEdit(): void {
   confirmNewPassword.value = ''
   usernameTouched.value = false
   isEditing.value = false
+}
+
+const resetDialog = ref(false)
+const resetting = ref(false)
+
+async function confirmResetPassword(): Promise<void> {
+  resetting.value = true
+  try {
+    await usersService.resetPassword(props.user.id)
+    resetDialog.value = false
+    newPassword.value = ''
+    confirmNewPassword.value = ''
+    notify('Password reset to the default one.')
+  } catch (error: any) {
+    notify(error?.message || 'Could not reset the password', 'error')
+  } finally {
+    resetting.value = false
+  }
 }
 
 function notify(text: string, color: 'success' | 'error' = 'success'): void {

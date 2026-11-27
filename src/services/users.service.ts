@@ -1,11 +1,38 @@
 import { http } from "@/lib/http";
+import type { BulkMode, BulkParseResult } from "@/utils/usersBulk";
 import type {
+  BulkRowResult,
+  BulkUsersResult,
   CreateUserDto,
   UpdateUserDto,
   UserResponse,
   UsersQueryFilterDto,
   UsersQueryFilterResponse,
 } from "@/types/auth";
+
+/**
+ * POST que devuelve un archivo. Con `responseType: "blob"` un error del servidor también llega
+ * como Blob: se vuelve a leer como JSON para conservar el mensaje del backend
+ * (400 "no users to edit", 403, etc.).
+ */
+async function postForBlob(url: string, body: unknown): Promise<Blob> {
+  try {
+    const { data } = await http.post<Blob>(url, body, { responseType: "blob" });
+    return data;
+  } catch (error: any) {
+    const payload = error?.response?.data;
+    if (payload instanceof Blob) {
+      let parsed: unknown = null;
+      try {
+        parsed = JSON.parse(await payload.text());
+      } catch {
+        /* no era JSON */
+      }
+      throw parsed || { message: "The download failed" };
+    }
+    throw payload || error;
+  }
+}
 
 export const usersService = {
   async getAllUsers(): Promise<UserResponse[]> {
@@ -43,6 +70,71 @@ export const usersService = {
     try {
       const { data } = await http.post<UserResponse>("/users", payload);
       return data;
+    } catch (error: any) {
+      throw error.response?.data || error;
+    }
+  },
+
+  /** Alta masiva: cada fila se procesa de forma independiente en el servidor. */
+  async bulkCreate(rows: Array<Record<string, any>>): Promise<BulkUsersResult> {
+    try {
+      const { data } = await http.post<BulkUsersResult>("/users/bulk", { rows });
+      return data;
+    } catch (error: any) {
+      throw error.response?.data || error;
+    }
+  },
+
+  /** Edición masiva por employee_number. */
+  async bulkUpdate(rows: Array<Record<string, any>>): Promise<BulkUsersResult> {
+    try {
+      const { data } = await http.patch<BulkUsersResult>("/users/bulk", { rows });
+      return data;
+    } catch (error: any) {
+      throw error.response?.data || error;
+    }
+  },
+
+  // ── Excel generado por el backend: el front solo sube y descarga ──────────
+
+  /** Plantilla .xlsx (vacía en `create`; precargada con los usuarios filtrados en `update`). */
+  async downloadBulkTemplate(
+    mode: BulkMode,
+    filter?: Omit<UsersQueryFilterDto, "page" | "limit">,
+  ): Promise<Blob> {
+    return postForBlob("/users/bulk/template", { mode, filter });
+  },
+
+  /** Reporte de usuarios con los filtros del listado. */
+  async exportUsers(
+    filter: Omit<UsersQueryFilterDto, "page" | "limit">,
+  ): Promise<Blob> {
+    return postForBlob("/users/export", filter);
+  },
+
+  /** Resultado de una carga masiva en .xlsx. */
+  async downloadBulkReport(results: BulkRowResult[]): Promise<Blob> {
+    return postForBlob("/users/bulk/report", { results });
+  },
+
+  /** El backend lee y valida el .xlsx sin guardar nada; devuelve las filas para revisarlas. */
+  async parseBulkFile(mode: BulkMode, file: File): Promise<BulkParseResult> {
+    const form = new FormData();
+    form.append("file", file);
+    try {
+      const { data } = await http.post<BulkParseResult>("/users/bulk/parse", form, {
+        params: { mode },
+      });
+      return data;
+    } catch (error: any) {
+      throw error.response?.data || error;
+    }
+  },
+
+  /** Restablece la contraseña del usuario a la inicial por defecto (admin / super_admin). */
+  async resetPassword(id: string): Promise<void> {
+    try {
+      await http.post(`/users/${id}/reset-password`);
     } catch (error: any) {
       throw error.response?.data || error;
     }

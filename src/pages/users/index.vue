@@ -12,6 +12,41 @@
           Refresh
         </v-btn>
         <v-btn
+          variant="outlined"
+          prepend-icon="mdi-file-excel-outline"
+          :size="btnSize"
+          :loading="exporting"
+          :disabled="exporting"
+          @click="exportUsers"
+        >
+          Export
+        </v-btn>
+        <v-menu v-if="canWrite">
+          <template #activator="{ props: menu }">
+            <v-btn
+              v-bind="menu"
+              variant="outlined"
+              prepend-icon="mdi-table-arrow-up"
+              append-icon="mdi-menu-down"
+              :size="btnSize"
+            >
+              Bulk
+            </v-btn>
+          </template>
+          <v-list density="compact">
+            <v-list-item
+              prepend-icon="mdi-account-multiple-plus-outline"
+              title="Create users from Excel"
+              @click="openBulk('create')"
+            />
+            <v-list-item
+              prepend-icon="mdi-account-multiple-check-outline"
+              title="Edit users from Excel"
+              @click="openBulk('update')"
+            />
+          </v-list>
+        </v-menu>
+        <v-btn
           color="primary"
           variant="flat"
           prepend-icon="mdi-account-plus"
@@ -246,6 +281,14 @@
       </template>
     </BaseDialog>
 
+    <UsersBulkDialog
+      :show="bulkOpen"
+      :mode="bulkMode"
+      :filter="currentFilter"
+      @close="bulkOpen = false"
+      @changed="fetchUsers"
+    />
+
     <v-snackbar v-model="snackbar.show" :color="snackbar.color">
       {{ snackbar.text }}
       <template #actions>
@@ -272,12 +315,16 @@ import { useDebouncedRef } from '@/composables/useDebouncedRef'
 import PageContainer from '@/components/common/PageContainer.vue'
 import PageHeader from '@/components/common/PageHeader.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import UsersBulkDialog from '@/components/Users/UsersBulkDialog.vue'
+import { useAuth } from '@/stores/auth/useAuth'
+import { fileStamp, saveBlob, type BulkMode } from '@/utils/usersBulk'
 import DataTableResponsive, {
   type ResponsiveHeader,
 } from '@/components/common/DataTableResponsive.vue'
 
 const router = useRouter()
 const { density, btnSize, itemsPerPage } = useResponsive()
+const auth = useAuth()
 
 const users = ref<UserResponse[]>([])
 const loading = ref(false)
@@ -427,6 +474,48 @@ function rowClass(item: UserResponse): string {
 
 function openUser(item: UserResponse): void {
   router.push(`/users/${item.id}`)
+}
+
+// ── Exportación y carga masiva ─────────────────────────────────
+/** Mismos filtros que el listado, sin paginación: base de la exportación y de la plantilla de edición. */
+const currentFilter = computed(() => {
+  const activeSort = sortBy.value[0]
+  return {
+    isActive: filters.isActive ?? undefined,
+    roles: filters.roles?.length ? filters.roles : undefined,
+    search: debouncedSearch.value?.trim() || undefined,
+    sortBy: activeSort ? SORT_FIELD_BY_COLUMN[activeSort.key] : undefined,
+    sortDir: activeSort?.order ?? ('asc' as const),
+  }
+})
+
+/** El backend solo deja crear/editar a admin y super_admin. */
+const canWrite = computed(
+  () => !!auth.user?.roles?.some((r) => r === Role.ADMIN || r === Role.SUPER_ADMIN),
+)
+
+const exporting = ref(false)
+const bulkOpen = ref(false)
+const bulkMode = ref<BulkMode>('create')
+
+function openBulk(mode: BulkMode): void {
+  bulkMode.value = mode
+  bulkOpen.value = true
+}
+
+async function exportUsers(): Promise<void> {
+  exporting.value = true
+  try {
+    // El backend genera el .xlsx con los mismos filtros del listado; aquí solo se descarga.
+    const blob = await usersService.exportUsers(currentFilter.value)
+    saveBlob(blob, `nova-users-${fileStamp()}.xlsx`)
+    notify('Users report downloaded.')
+  } catch (error) {
+    console.error('[USERS][export] error:', error)
+    notify('Could not export users. Please try again.', 'error')
+  } finally {
+    exporting.value = false
+  }
 }
 
 // ── Confirmación de activar/desactivar ─────────────────────────

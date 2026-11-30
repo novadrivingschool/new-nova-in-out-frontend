@@ -157,6 +157,31 @@ export interface BulkUsersResult {
   results: BulkRowResult[];
 }
 
+/** Resultado de `POST /users/credentials-email` (employee number + contraseña por defecto por correo). */
+/** Usuario elegido en la lista para el envío de credenciales (label = texto a mostrar). */
+export interface CredentialsTarget {
+  id: string;
+  label: string;
+}
+
+export type CredentialsEmailStatus = "sent" | "skipped" | "failed";
+
+export interface CredentialsEmailItemResult {
+  userId: string;
+  employeeNumber: string | null;
+  email: string | null;
+  status: CredentialsEmailStatus;
+  reason?: string;
+}
+
+export interface CredentialsEmailResult {
+  total: number;
+  sent: number;
+  skipped: number;
+  failed: number;
+  results: CredentialsEmailItemResult[];
+}
+
 /** Campos por los que el backend admite ordenar la lista de usuarios. */
 export type UserSortField =
   | "createdAt"

@@ -2,6 +2,7 @@ import { http } from "@/lib/http";
 import type { BulkMode, BulkParseResult } from "@/utils/usersBulk";
 import type {
   BulkRowResult,
+  CredentialsEmailResult,
   BulkUsersResult,
   CreateUserDto,
   UpdateUserDto,
@@ -33,6 +34,9 @@ async function postForBlob(url: string, body: unknown): Promise<Blob> {
     throw payload || error;
   }
 }
+
+/** Debe coincidir con CREDENTIALS_EMAIL_MAX_USERS del auth API. */
+export const CREDENTIALS_EMAIL_BATCH = 20;
 
 export const usersService = {
   async getAllUsers(): Promise<UserResponse[]> {
@@ -135,6 +139,19 @@ export const usersService = {
   async resetPassword(id: string): Promise<void> {
     try {
       await http.post(`/users/${id}/reset-password`);
+    } catch (error: any) {
+      throw error.response?.data || error;
+    }
+  },
+
+  /**
+   * Restablece la contraseña por defecto y envía por correo employee number + contraseña.
+   * El backend admite máx. CREDENTIALS_EMAIL_BATCH usuarios por petición (admin / super_admin).
+   */
+  async sendCredentialsEmail(userIds: string[]): Promise<CredentialsEmailResult> {
+    try {
+      const { data } = await http.post<CredentialsEmailResult>("/users/credentials-email", { userIds });
+      return data;
     } catch (error: any) {
       throw error.response?.data || error;
     }

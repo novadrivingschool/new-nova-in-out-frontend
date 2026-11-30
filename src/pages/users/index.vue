@@ -26,6 +26,40 @@
             <v-btn
               v-bind="menu"
               variant="outlined"
+              prepend-icon="mdi-email-fast-outline"
+              append-icon="mdi-menu-down"
+              :size="btnSize"
+              :loading="resolvingAll"
+            >
+              Send credentials
+            </v-btn>
+          </template>
+          <v-list density="compact">
+            <v-list-item
+              prepend-icon="mdi-email-check-outline"
+              :title="`Send to selected (${selectedCount})`"
+              :disabled="selectedCount === 0"
+              @click="openCredentialsForSelected"
+            />
+            <v-list-item
+              prepend-icon="mdi-email-multiple-outline"
+              :title="`Send to all filtered (${totalItems})`"
+              :disabled="totalItems === 0"
+              @click="openCredentialsForAllFiltered"
+            />
+            <v-list-item
+              prepend-icon="mdi-checkbox-blank-off-outline"
+              title="Clear selection"
+              :disabled="selectedCount === 0"
+              @click="clearSelection"
+            />
+          </v-list>
+        </v-menu>
+        <v-menu v-if="canWrite">
+          <template #activator="{ props: menu }">
+            <v-btn
+              v-bind="menu"
+              variant="outlined"
               prepend-icon="mdi-table-arrow-up"
               append-icon="mdi-menu-down"
               :size="btnSize"
@@ -135,6 +169,28 @@
           </span>
         </template>
 
+        <template #header.select>
+          <v-checkbox-btn
+            :model-value="pageAllSelected"
+            :indeterminate="pageSomeSelected && !pageAllSelected"
+            density="compact"
+            aria-label="Select all users on this page"
+            @click.stop
+            @update:model-value="togglePage"
+          />
+        </template>
+
+        <template #item.select="{ item }">
+          <div @click.stop>
+            <v-checkbox-btn
+              :model-value="selectedIds.has(item.id)"
+              density="compact"
+              :aria-label="`Select ${item.profile?.employee_number ?? 'user'}`"
+              @update:model-value="toggleOne(item.id, $event)"
+            />
+          </div>
+        </template>
+
         <template #item.email="{ item }">
           <span class="text-truncate d-inline-block users__email">
             {{ item.email || '—' }}
@@ -217,6 +273,21 @@
 
         <template #item.actions="{ item }">
           <div class="d-flex justify-end ga-1" @click.stop>
+            <v-tooltip v-if="canWrite" text="Send credentials by email" location="top">
+              <template #activator="{ props: tip }">
+                <v-btn
+                  v-bind="tip"
+                  icon="mdi-email-fast-outline"
+                  variant="text"
+                  size="small"
+                  color="primary"
+                  :disabled="!item.email || !item.isActive"
+                  aria-label="Send credentials by email"
+                  @click="openCredentialsForUsers([item])"
+                />
+              </template>
+            </v-tooltip>
+
             <v-tooltip text="Edit user" location="top">
               <template #activator="{ props: tip }">
                 <v-btn
@@ -281,6 +352,13 @@
       </template>
     </BaseDialog>
 
+    <SendCredentialsDialog
+      :show="credentialsOpen"
+      :targets="credentialsTargets"
+      @close="credentialsOpen = false"
+      @finished="clearSelection"
+    />
+
     <UsersBulkDialog
       :show="bulkOpen"
       :mode="bulkMode"
@@ -305,6 +383,7 @@ import { useRouter } from 'vue-router'
 import { usersService } from '@/services/users.service'
 import {
   Role,
+  type CredentialsTarget,
   type UserResponse,
   type UserSortField,
   type UsersQueryFilterDto,
@@ -316,6 +395,7 @@ import PageContainer from '@/components/common/PageContainer.vue'
 import PageHeader from '@/components/common/PageHeader.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import UsersBulkDialog from '@/components/Users/UsersBulkDialog.vue'
+import SendCredentialsDialog from '@/components/Users/SendCredentialsDialog.vue'
 import { useAuth } from '@/stores/auth/useAuth'
 import { fileStamp, saveBlob, type BulkMode } from '@/utils/usersBulk'
 import DataTableResponsive, {
@@ -382,7 +462,7 @@ const roleOptions = Object.values(Role).map((role) => ({
   value: role,
 }))
 
-const headers: ResponsiveHeader[] = [
+const baseHeaders: ResponsiveHeader[] = [
   { title: 'Employee #', key: 'profile.employee_number' },
   { title: 'First name', key: 'profile.firstName' },
   { title: 'Last name', key: 'profile.lastName' },
@@ -391,6 +471,13 @@ const headers: ResponsiveHeader[] = [
   { title: 'NIO / AR clock', key: 'profile.activity_linked', sortable: false, align: 'center' },
   { title: 'Actions', key: 'actions', sortable: false, align: 'end' },
 ]
+
+/** La columna de selección solo existe para quien puede enviar credenciales (admin / super_admin). */
+const headers = computed<ResponsiveHeader[]>(() =>
+  canWrite.value
+    ? [{ title: 'Select', key: 'select', sortable: false, width: 48 }, ...baseHeaders]
+    : baseHeaders,
+)
 
 /**
  * "Hay filtros activos" significa que el usuario se ha desviado del estado por
@@ -493,6 +580,95 @@ const currentFilter = computed(() => {
 const canWrite = computed(
   () => !!auth.user?.roles?.some((r) => r === Role.ADMIN || r === Role.SUPER_ADMIN),
 )
+
+// ── Envío de credenciales por correo ───────────────────────────
+/** Selección entre páginas: se conserva al paginar o cambiar de orden. */
+const selectedIds = ref(new Set<string>())
+const selectedLabels = new Map<string, string>()
+const selectedCount = computed(() => selectedIds.value.size)
+
+const credentialsOpen = ref(false)
+const credentialsTargets = ref<CredentialsTarget[]>([])
+const resolvingAll = ref(false)
+
+function userLabel(u: UserResponse): string {
+  const name = [u.profile?.firstName, u.profile?.lastName].filter(Boolean).join(' ')
+  return u.profile?.employee_number ? `${u.profile.employee_number}${name ? ` · ${name}` : ''}` : name || u.email || u.id
+}
+
+const pageAllSelected = computed(
+  () => users.value.length > 0 && users.value.every((u) => selectedIds.value.has(u.id)),
+)
+const pageSomeSelected = computed(() => users.value.some((u) => selectedIds.value.has(u.id)))
+
+function toggleOne(id: string, checked: unknown): void {
+  const next = new Set(selectedIds.value)
+  if (checked) {
+    next.add(id)
+    const u = users.value.find((x) => x.id === id)
+    if (u) selectedLabels.set(id, userLabel(u))
+  } else {
+    next.delete(id)
+    selectedLabels.delete(id)
+  }
+  selectedIds.value = next
+}
+
+function togglePage(checked: unknown): void {
+  const next = new Set(selectedIds.value)
+  for (const u of users.value) {
+    if (checked) {
+      next.add(u.id)
+      selectedLabels.set(u.id, userLabel(u))
+    } else {
+      next.delete(u.id)
+      selectedLabels.delete(u.id)
+    }
+  }
+  selectedIds.value = next
+}
+
+function clearSelection(): void {
+  selectedIds.value = new Set()
+  selectedLabels.clear()
+}
+
+function openCredentialsForUsers(list: UserResponse[]): void {
+  credentialsTargets.value = list.map((u) => ({ id: u.id, label: userLabel(u) }))
+  credentialsOpen.value = true
+}
+
+function openCredentialsForSelected(): void {
+  credentialsTargets.value = [...selectedIds.value].map((id) => ({
+    id,
+    label: selectedLabels.get(id) ?? id,
+  }))
+  credentialsOpen.value = true
+}
+
+/** Recorre TODAS las páginas del filtro actual (de 200 en 200) para obtener los ids. */
+async function openCredentialsForAllFiltered(): Promise<void> {
+  resolvingAll.value = true
+  try {
+    const all: UserResponse[] = []
+    const pageSize = 200
+    for (let p = 1; ; p++) {
+      const res = await usersService.getFilteredUsers({ ...currentFilter.value, page: p, limit: pageSize })
+      all.push(...res.data)
+      if (all.length >= res.meta.totalItems || res.data.length < pageSize) break
+    }
+    if (!all.length) {
+      notify('No users match the current filters.', 'error')
+      return
+    }
+    openCredentialsForUsers(all)
+  } catch (error) {
+    console.error('[USERS][credentials-email] no se pudo resolver el filtro:', error)
+    notify('Could not load the users to email. Please try again.', 'error')
+  } finally {
+    resolvingAll.value = false
+  }
+}
 
 const exporting = ref(false)
 const bulkOpen = ref(false)

@@ -37,7 +37,7 @@ El servidor **no compila nada**: descarga la imagen (nginx + estáticos) desde G
 ```bash
 npm run build                                   # type-check + build local
 git add -A && git commit -m "mensaje" && git push origin main
-git tag v1.0.1 && git push origin v1.0.1        # el tag lleva "v"; la imagen queda sin "v"
+git tag v1.0.10 && git push origin v1.0.10        # el tag lleva "v"; la imagen queda sin "v"
 ```
 
 Esperar el ✅ verde en **Actions**. Sin `git push origin vX.Y.Z` el workflow no se dispara.
@@ -93,7 +93,7 @@ Sustituir la línea `# contenido de nginx.host.conf...` por el contenido real de
 ```bash
 cd ~/NovaInOut
 DC="docker-compose --env-file front.env -f front.yml -p nio-front"
-sed -i 's/^FRONT_IMAGE_TAG=.*/FRONT_IMAGE_TAG=1.0.6/' front.env     # la versión nueva
+sed -i 's/^FRONT_IMAGE_TAG=.*/FRONT_IMAGE_TAG=1.0.10/' front.env     # la versión nueva
 $DC pull
 $DC stop; $DC rm -f          # obligatorio en docker-compose v1 (bug ContainerConfig)
 $DC up -d

@@ -5,8 +5,15 @@ import { http } from '@/lib/http'
 import { toRemoteClockError } from '@/services/remoteClock.service'
 import type { RemoteClockError } from '@/types/remoteClock'
 
-const PORT_START = 47800
-const PORT_END = 47810
+// Cada entorno habla SOLO con la NIO de su entorno. Sin variables rige el rango de producción (los .exe instalados):
+//   producción 47800–47810 · dev desplegado 47830–47839 · localhost (npm run dev) 47820.
+// Se fija por modo de Vite en .env.development / .env.staging / .env.production.
+const envPort = (v: unknown, fallback: number) => {
+  const n = Number(v)
+  return Number.isInteger(n) && n > 0 && n < 65536 ? n : fallback
+}
+const PORT_START = envPort(import.meta.env.VITE_NIO_PORT_START, 47800)
+const PORT_END = envPort(import.meta.env.VITE_NIO_PORT_END, 47810)
 // Mayor que el timeout del servidor local (4 s): si la app tarda, responde ella con un código
 // en lugar de que la web aborte antes y lo tome como "no hay app".
 const PROBE_TIMEOUT_MS = 6000

@@ -14,6 +14,7 @@
         :auto-edit="autoEdit"
         @updated="handleUpdated"
       />
+      <UserDeviceLogs :user="user" />
     </template>
 
     <EmptyState
@@ -38,6 +39,7 @@ import { useRoute } from 'vue-router/auto'
 import { usersService } from '@/services/users.service'
 import type { UserResponse } from '@/types/auth'
 import UserInformation from '@/components/Users/UserInformation.vue'
+import UserDeviceLogs from '@/components/Users/UserDeviceLogs.vue'
 import PageContainer from '@/components/common/PageContainer.vue'
 import PageHeader from '@/components/common/PageHeader.vue'
 import ActivityLoader from '@/components/common/ActivityLoader.vue'
